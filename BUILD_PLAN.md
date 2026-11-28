@@ -20,7 +20,7 @@ Beware: lesson text is in single-quoted JS strings. Avoid raw apostrophes (use \
 - [x] m02 FastAPI Basics (detailed)
 - [x] m03 Dependency Injection (detailed)
 - [x] m04 Databases (detailed)
-- [ ] m05 Errors, Validation & Middleware
+- [x] m05 Errors, Validation & Middleware (detailed)
 - [ ] m06 Authentication & Authorization
 - [ ] m07 API Security
 - [ ] m08 Beyond Request/Response
