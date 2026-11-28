@@ -21,7 +21,7 @@ Beware: lesson text is in single-quoted JS strings. Avoid raw apostrophes (use \
 - [x] m03 Dependency Injection (detailed)
 - [x] m04 Databases (detailed)
 - [x] m05 Errors, Validation & Middleware (detailed)
-- [ ] m06 Authentication & Authorization
+- [x] m06 Authentication & Authorization (detailed)
 - [ ] m07 API Security
 - [ ] m08 Beyond Request/Response
 - [ ] m09 Testing
