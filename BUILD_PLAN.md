@@ -27,7 +27,7 @@ Beware: lesson text is in single-quoted JS strings. Avoid raw apostrophes (use \
 - [x] m09 Testing (detailed)
 - [x] m10 Performance (detailed)
 - [x] m11 Deployment & Operations (detailed)
-- [ ] m12 Capstone Projects
+- [x] m12 Capstone Projects (detailed)
 - [x] GitHub Pages enabled (main, root)
 - [x] Live URL checked 2026-11-28 (lesson async-await, playground request simulator, Endpoint Lab: render, no console errors)
 
