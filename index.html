@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Routewise · Learn FastAPI</title>
+<meta name="description" content="Interactive, step-by-step FastAPI course: type hints, Pydantic v2, routing, dependency injection, SQLAlchemy 2.0, auth, testing, performance, deployment and real capstone projects.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23111827'/><circle cx='16' cy='13' r='6' fill='none' stroke='%232dd4bf' stroke-width='3'/><path d='M7 25h18' stroke='%23a78bfa' stroke-width='3' stroke-linecap='round'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/">
+    <svg viewBox="0 0 32 32" width="26" height="26"><rect width="32" height="32" rx="8" fill="var(--chip)"/><circle cx="16" cy="13" r="6" fill="none" stroke="var(--acc)" stroke-width="3"/><path d="M7 25h18" stroke="var(--acc2)" stroke-width="3" stroke-linecap="round"/></svg>
+    <span>Routewise</span>
+  </a>
+  <nav class="tabs">
+    <a href="#/" data-tab="learn">Learn</a>
+    <a href="#/playground" data-tab="playground">Playground</a>
+    <a href="#/lab" data-tab="lab">Endpoint Lab</a>
+    <a href="#/cheatsheets" data-tab="cheatsheets">Cheatsheets</a>
+  </nav>
+  <div class="top-right">
+    <button class="search-btn" id="searchBtn"><span>Search lessons…</span><kbd>Ctrl K</kbd></button>
+    <button class="icon-btn" id="themeBtn" title="Toggle theme">◐</button>
+    <button class="icon-btn menu-btn" id="menuBtn" title="Course menu">☰</button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="side" id="side"></aside>
+  <main id="view"></main>
+</div>
+<div class="search-pop" id="searchPop" hidden>
+  <div class="search-box">
+    <input id="searchInput" placeholder="Search lessons and concepts…" autocomplete="off">
+    <div id="searchResults"></div>
+  </div>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
