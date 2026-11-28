@@ -22,7 +22,7 @@ Beware: lesson text is in single-quoted JS strings. Avoid raw apostrophes (use \
 - [x] m04 Databases (detailed)
 - [x] m05 Errors, Validation & Middleware (detailed)
 - [x] m06 Authentication & Authorization (detailed)
-- [ ] m07 API Security
+- [x] m07 API Security (detailed)
 - [ ] m08 Beyond Request/Response
 - [ ] m09 Testing
 - [ ] m10 Performance
