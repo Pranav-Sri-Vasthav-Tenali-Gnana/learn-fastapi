@@ -391,16 +391,16 @@ Instrumentator(excluded_handlers=["/livez", "/readyz", "/metrics"]).instrument(a
 async def access_log(request: Request, call_next):
     rid = request.headers.get("x-request-id") or uuid.uuid4().hex
     structlog.contextvars.bind_contextvars(request_id=rid)
-    start = time.perf_counter()
+    start, status = time.perf_counter(), 500
     try:
         response = await call_next(request)
+        status = response.status_code
     finally:
         route = request.scope.get("route")
         if request.url.path not in ("/livez", "/readyz", "/metrics"):
             log.info("request", method=request.method,
                      route=getattr(route, "path", request.url.path),
-                     status=getattr(locals().get("response"), "status_code", 500),
-                     duration_ms=round((time.perf_counter() - start) * 1000, 1))
+                     status=status, duration_ms=round((time.perf_counter() - start) * 1000, 1))
         structlog.contextvars.clear_contextvars()
     response.headers["X-Request-ID"] = rid
     return response
@@ -488,8 +488,9 @@ async def checkout() -> dict:
   ],
   code: { title: 'PYTHON', src: `from datetime import datetime, timezone
 from decimal import Decimal
+from typing import Annotated
 
-from fastapi import APIRouter, FastAPI, Response
+from fastapi import APIRouter, FastAPI, Query, Response
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 
@@ -529,7 +530,7 @@ class OrderOutV2(BaseModel):
 v2 = APIRouter(tags=["orders"])
 
 @v2.get("/orders", summary="List orders", responses={401: {"model": ProblemDetails}})
-def list_orders(limit: int = Field(20, ge=1, le=100)) -> list[OrderOutV2]:
+def list_orders(limit: Annotated[int, Query(ge=1, le=100)] = 20) -> list[OrderOutV2]:
     """Newest first. Amounts are strings to avoid floating-point rounding in clients."""
     return [OrderOutV2(id=o.id, total_amount=f"{o.total:.2f}", created_at=o.created_at)
             for o in list_orders_service(limit)]
