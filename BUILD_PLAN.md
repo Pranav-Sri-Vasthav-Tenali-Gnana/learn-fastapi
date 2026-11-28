@@ -17,7 +17,7 @@ Beware: lesson text is in single-quoted JS strings. Avoid raw apostrophes (use \
 - [x] js/playground.js: request simulator (path/query/header/body resolution, Pydantic v2 lax conversion, exact 422 detail format, 404/405) + status code chooser
 - [x] js/lab.js: Endpoint Lab (choices → latency/throughput, security, maintainability, review, generated router + tests)
 - [x] m01 Python for APIs (detailed)
-- [ ] m02 FastAPI Basics
+- [~] m02 FastAPI Basics: first-app, path-query-params, request-body done; TODO response-models, status-codes-routers
 - [ ] m03 Dependency Injection
 - [ ] m04 Databases
 - [ ] m05 Errors, Validation & Middleware
@@ -29,6 +29,9 @@ Beware: lesson text is in single-quoted JS strings. Avoid raw apostrophes (use \
 - [ ] m11 Deployment & Operations
 - [ ] m12 Capstone Projects
 - [x] GitHub Pages enabled (main, root)
-- [ ] Live URL checked
+- [x] Live URL checked 2026-11-28 (lesson async-await, playground request simulator, Endpoint Lab: render, no console errors)
 
 Commit and push after each module (`git push` uses Git Credential Manager; the `gh` CLI login is expired).
+
+## Resume notes (2026-11-28)
+Paused at 7/54 lessons because the 5-hour usage window reached its limit. Next: finish m02 (response-models, status-codes-routers) by appending to js/lessons/m02.js, then m03..m12 in order, one file per module, `node tools/check.mjs` → 0 problems, commit + push per module.
