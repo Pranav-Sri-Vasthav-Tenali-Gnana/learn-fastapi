@@ -33,5 +33,6 @@ Beware: lesson text is in single-quoted JS strings. Avoid raw apostrophes (use \
 
 Commit and push after each module (`git push` uses Git Credential Manager; the `gh` CLI login is expired).
 
-## Resume notes (2026-11-28)
-Paused at 7/54 lessons because the 5-hour usage window reached its limit. Next: finish m02 (response-models, status-codes-routers) by appending to js/lessons/m02.js, then m03..m12 in order, one file per module, `node tools/check.mjs` → 0 problems, commit + push per module.
+## Completion notes (2026-11-28)
+All 54 lessons written (12 modules), `node tools/check.mjs` → 54/54, 0 problems. Every module committed and pushed separately.
+Possible follow-ups: review the code tabs by running a few of them locally; add more Playground endpoints (dependencies, auth) if wanted.
