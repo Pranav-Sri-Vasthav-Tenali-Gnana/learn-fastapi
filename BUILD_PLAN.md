@@ -19,7 +19,7 @@ Beware: lesson text is in single-quoted JS strings. Avoid raw apostrophes (use \
 - [x] m01 Python for APIs (detailed)
 - [x] m02 FastAPI Basics (detailed)
 - [x] m03 Dependency Injection (detailed)
-- [ ] m04 Databases
+- [x] m04 Databases (detailed)
 - [ ] m05 Errors, Validation & Middleware
 - [ ] m06 Authentication & Authorization
 - [ ] m07 API Security
