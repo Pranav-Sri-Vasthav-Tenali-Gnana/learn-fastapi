@@ -18,7 +18,7 @@ Beware: lesson text is in single-quoted JS strings. Avoid raw apostrophes (use \
 - [x] js/lab.js: Endpoint Lab (choices → latency/throughput, security, maintainability, review, generated router + tests)
 - [x] m01 Python for APIs (detailed)
 - [x] m02 FastAPI Basics (detailed)
-- [ ] m03 Dependency Injection
+- [x] m03 Dependency Injection (detailed)
 - [ ] m04 Databases
 - [ ] m05 Errors, Validation & Middleware
 - [ ] m06 Authentication & Authorization
