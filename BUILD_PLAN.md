@@ -24,7 +24,7 @@ Beware: lesson text is in single-quoted JS strings. Avoid raw apostrophes (use \
 - [x] m06 Authentication & Authorization (detailed)
 - [x] m07 API Security (detailed)
 - [x] m08 Beyond Request/Response (detailed)
-- [ ] m09 Testing
+- [x] m09 Testing (detailed)
 - [ ] m10 Performance
 - [ ] m11 Deployment & Operations
 - [ ] m12 Capstone Projects
