@@ -296,4 +296,244 @@ def set_priority(order_id: int, priority: Annotated[int, Body(ge=1, le=5, embed=
     ['Why bound list lengths and body size?', ['For prettier docs', 'To stop single requests from consuming excessive memory and CPU', 'JSON requires it'], 1, 'FastAPI reads the whole body into memory before validating.'],
   ],
 },
+
+'response-models': {
+  min: 15,
+  learn: ['Explain why output needs a schema as much as input', 'Use return annotations and response_model to shape responses', 'Split models into In, Out and DB shapes', 'Return ORM objects safely with from_attributes', 'Control output with response_model_exclude_unset and friends', 'Know the cost of response validation and when to bypass it'],
+  met: ['Secret fields leaked', 'Response shape documented', 'Breaking changes caught', 'Serialisation time'],
+  nodes: {
+    client: { k: 'user', x: 100, y: 110, n: 3, l: 'Clients', sub: 'web, mobile, partners' },
+    fn: { x: 400, y: 110, l: 'get_user(user_id)', i: 'code', sub: 'returns the DB row', w: 220 },
+    row: { k: 'db', x: 720, y: 110, l: 'users row', i: 'db', sub: 'id, email, password_hash, is_admin', w: 260, h: 74 },
+    filter: { x: 400, y: 270, l: 'response_model = UserOut', i: 'filter', sub: 'validate + filter', w: 250 },
+    out: { k: 'doc', x: 720, y: 270, l: 'JSON response', i: 'doc', sub: '{"id", "email", "name"}', w: 240 },
+    docs: { k: 'doc', x: 140, y: 300, l: 'OpenAPI', i: 'eye', sub: 'response schema', w: 180 },
+    models: { k: 'chips', x: 420, y: 420, w: 420, l: 'MODELS', c: ['UserCreate (in)', 'UserUpdate (in)', 'UserOut (out)', 'User (ORM)'] },
+    note: { k: 'text', x: 820, y: 430, w: 300, l: 'RESPONSE', t: '—' },
+  },
+  steps: [
+    { tag: 'SETUP', n: 'Return the row', h: 'The easiest return is the most dangerous',
+      p: ['Ravi’s `GET /users/{user_id}` loads the user from the database and returns it. It works, the frontend shows the profile, everyone moves on. Nobody looks at the full JSON, which contains `password_hash`, `is_admin`, `failed_login_count` and `stripe_customer_id`, because returning the whole object serialises every column.', 'A security researcher finds it a month later by opening the browser network tab. The hashes are bcrypt so nothing is cracked yet, but the incident report, the forced password reset and the customer email are very real.'],
+      c: ['warn', 'Whatever your function returns is what the client gets. Without an output schema, a new database column can leak the day it is added.'],
+      show: ['client', 'fn', 'row', 'note'], o: { row: { s: 'hot' }, fn: { s: 'bad', sub: 'return user  # every column' }, client: { s: 'bad' }, note: { t: '{"id": 7, "email": "ada@ex.com", "password_hash": "$2b$12$...", "is_admin": false, ...}' } }, f: [['row', 'fn', 'good', 'load'], ['fn', 'client', 'bad', 'all columns']], m: ['!4 fields', '!no', '!never', '–'] },
+    { tag: 'CONCEPT', n: 'Output schema', h: 'Responses are a contract too',
+      p: ['Input models protect your code from clients. **Output models protect clients (and you) from your code**: they define exactly which fields leave the server, with which types. Clients build against that shape, so it must not change by accident when someone renames a column or adds an internal flag.', 'FastAPI lets you declare the output shape and then *enforces* it: the return value is validated and filtered through the output model before serialisation. Anything not in the model is dropped.'],
+      c: ['key', 'Declare what goes out, not just what comes in. The output model is an allow-list.'],
+      add: ['filter'], o: { filter: { s: 'good' }, note: { t: 'class UserOut(BaseModel): id: int; email: EmailStr; name: str   ← the only fields that can leave' } } },
+    { tag: 'SOLUTION', n: 'Return annotation', h: 'Annotate the return type',
+      p: ['The modern way is the return annotation: `def get_user(user_id: int) -> UserOut:`. FastAPI uses it as the response model: it validates the returned value against `UserOut`, filters out every field not declared there, serialises the result, and documents the schema in OpenAPI. Your editor and type checker also know what the function returns.', 'When the function returns something of a different type than you want to document (for example an ORM object, or a dict), use the decorator argument instead: `@app.get("/users/{user_id}", response_model=UserOut)`. `response_model` takes priority over the annotation.'],
+      c: ['tip', 'Prefer `-> UserOut`. Use `response_model=` when the actual return type differs from the documented one.'],
+      add: ['out'], o: { fn: { s: 'good', sub: '-> UserOut' }, out: { s: 'good', sub: 'id, email, name only' }, client: { s: 'good' }, row: { s: '' }, note: { t: '{"id": 7, "email": "ada@ex.com", "name": "Ada"}   · password_hash, is_admin dropped' } }, f: [['row', 'fn', 'good', 'load'], ['fn', 'filter', 'good', 'return'], ['filter', 'out', 'good', 'filtered'], ['out', 'client', 'good', 'JSON']], d: ['+ Only declared fields are sent', '+ Response shape validated', '- Internal columns leaking'], m: ['+0', 'no', 'never', 'small'] },
+    { tag: 'SOLUTION', n: 'ORM objects', h: 'from_attributes: return database objects directly',
+      p: ['A SQLAlchemy object is not a dict, so Pydantic needs permission to read attributes: `model_config = ConfigDict(from_attributes=True)` on `UserOut` (this was `orm_mode = True` in Pydantic v1). With it, `return user_row` with `response_model=UserOut` reads `user_row.id`, `user_row.email` and so on, including nested relationships if the out model declares them.', 'Remember that reading a lazy relationship during serialisation triggers a query, and in async code it raises an error because lazy loading cannot `await`. Load relationships explicitly (selectinload) before returning, as the databases module shows.'],
+      c: ['warn', 'Serialising a lazy relationship triggers hidden queries (sync) or `MissingGreenlet` errors (async). Load it explicitly first.'],
+      o: { filter: { l: 'UserOut (from_attributes)', sub: 'reads ORM attributes' }, note: { t: 'class UserOut(BaseModel): model_config = ConfigDict(from_attributes=True) · @app.get(..., response_model=UserOut) return row' } } },
+    { tag: 'CONCEPT', n: 'In / Out / DB', h: 'One resource, several models',
+      p: ['A user resource usually needs at least four shapes. **UserCreate** (input): email, name, password. **UserUpdate** (input): all fields optional for PATCH. **UserOut** (output): id, email, name, created_at, no password. **User** (ORM table): everything, including `password_hash` and internal flags. Each changes for a different reason, so keeping them separate stops one concern from leaking into another.', 'Reduce repetition with inheritance: `class UserBase(BaseModel): email: EmailStr; name: str`, then `class UserCreate(UserBase): password: SecretStr` and `class UserOut(UserBase): id: int`. Never make the ORM model and the API model the same class: a migration should not change your public API by accident.'],
+      c: ['key', 'Input models say what clients may set. Output models say what clients may see. They are rarely the same.'],
+      add: ['models'], o: { models: { hl: [2] }, note: { t: 'UserBase → UserCreate(+password) · UserUpdate(all optional) · UserOut(+id, created_at) · User ORM (+password_hash, is_admin)' } } },
+    { tag: 'PROBLEM', n: 'Mismatch', h: 'When your code breaks its own contract',
+      p: ['A teammate changes the query and the row now comes back without `name` for users who signed up with SSO. Because the response is validated, FastAPI does not quietly send a broken object: it raises `ResponseValidationError` and the client gets a **500**, with the details in the server log.', 'That is the right behaviour. A 500 that shows up in tests and monitoring is far better than silently sending `null` where clients expect a string and crashing every mobile app that parses it. Make the field `name: str | None` if absence is legitimate, and document it.'],
+      c: ['key', 'A response validation error is a bug in your server, not in the client, so it is a 500, not a 422.'],
+      o: { filter: { s: 'bad', sub: 'ResponseValidationError' }, out: { s: 'bad', sub: '500 Internal Server Error' }, note: { t: 'ResponseValidationError: 1 validation error: {"type": "missing", "loc": ("response", "name")}' } }, f: [['fn', 'filter', 'bad', 'name missing']], m: ['0', 'no', '+in tests', 'small'] },
+    { tag: 'SOLUTION', n: 'Exclude options', h: 'Trimming output: unset, defaults, None',
+      p: ['Decorator options shape the JSON further: `response_model_exclude_unset=True` sends only fields that were explicitly set (useful for sparse objects), `response_model_exclude_none=True` drops null fields, `response_model_exclude={"internal_note"}` and `response_model_include` pick fields by name.', 'Use them sparingly. A stable shape where a field is present with `null` is often easier for clients than one where keys appear and disappear. If two endpoints need different shapes, define two out models (e.g. `UserSummary` and `UserDetail`) rather than many include/exclude sets.'],
+      c: ['tip', 'Prefer separate, named out models over clever include/exclude flags.'],
+      o: { filter: { s: 'good', sub: 'validate + filter' }, out: { s: 'good', sub: 'UserSummary or UserDetail' }, note: { t: 'GET /users → list[UserSummary] · GET /users/{id} → UserDetail' } }, f: [['fn', 'filter', 'good', 'return'], ['filter', 'out', 'good', 'filtered']] },
+    { tag: 'CASE', n: 'Docs & clients', h: 'Case: the output schema in OpenAPI',
+      p: ['Every response model appears in `/docs` and `/openapi.json`. Frontend teams generate TypeScript types from it, so `UserOut.created_at: datetime` becomes `created_at: string` with `format: date-time`. Add the `responses=` argument to document other outcomes: `responses={404: {"model": ErrorOut, "description": "User not found"}}`.', 'Then add an OpenAPI diff step in CI (for example with oasdiff): removing a field from an out model or changing its type is flagged as a breaking change before it is deployed.'],
+      c: ['tip', 'Document error responses with `responses=` so clients can generate types for them too.'],
+      add: ['docs'], o: { docs: { s: 'good', sub: '200: UserOut · 404: ErrorOut' }, note: { t: 'responses={404: {"model": ErrorOut}} · oasdiff breaking old.json new.json in CI' } }, f: [['filter', 'docs', 'good', 'schema']], m: ['0', '+yes', '+in CI', 'small'] },
+    { tag: 'TRADE-OFF', n: 'Cost', h: 'Trade-off: validation cost and bypassing it',
+      p: ['Validating and filtering the response costs CPU, roughly proportional to its size. For normal JSON responses this is negligible compared to database time. For large exports (100,000 rows) it can dominate: there, stream the data, paginate, or return a `Response` / `ORJSONResponse` directly, which skips response-model processing entirely.', 'If you bypass the model, you also bypass the safety: build the output dicts explicitly from an allow-list so the leak from step 1 cannot come back.'],
+      c: ['warn', 'Returning a `Response` object skips response_model validation and filtering. Only do it on purpose.'],
+      o: { note: { t: 'normal endpoints → response model · huge exports → stream / paginate / Response with explicit fields' } } },
+    { tag: 'RECAP', n: 'Recap', h: 'Recap: response models',
+      table: [['Tool', 'Use'], ['`-> UserOut`', 'Response model from the return annotation'], ['`response_model=`', 'Documented shape differs from return type'], ['`from_attributes=True`', 'Read ORM objects'], ['In / Update / Out / ORM', 'Separate shapes per concern'], ['ResponseValidationError', 'Your bug → 500'], ['`exclude_unset` / `exclude_none`', 'Trim output (sparingly)'], ['`responses={404: ...}`', 'Document other outcomes'], ['`Response` return', 'Skips validation; use deliberately']],
+      c: ['tip', 'Next: status codes and splitting the app into routers.'],
+      o: { note: { t: 'Validate what comes in; allow-list what goes out.' } }, m: ['0', 'yes', 'in CI', 'small'] },
+  ],
+  code: { title: 'PYTHON', src: `from datetime import datetime, timezone
+
+from fastapi import FastAPI, HTTPException, status
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr
+
+app = FastAPI()
+
+class UserBase(BaseModel):
+    email: EmailStr
+    name: str = Field(min_length=1, max_length=80)
+
+class UserCreate(UserBase):
+    password: SecretStr = Field(min_length=12)
+
+class UserUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+
+class UserOut(UserBase):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    created_at: datetime
+
+class ErrorOut(BaseModel):
+    detail: str
+
+class UserRow:                     # stands in for a SQLAlchemy model
+    def __init__(self, id, email, name, password_hash):
+        self.id, self.email, self.name = id, email, name
+        self.password_hash, self.is_admin = password_hash, False
+        self.created_at = datetime.now(timezone.utc)
+
+DB: dict[int, UserRow] = {}
+
+@app.post("/users", status_code=status.HTTP_201_CREATED, response_model=UserOut)
+def create_user(body: UserCreate):
+    row = UserRow(len(DB) + 1, body.email, body.name,
+                  password_hash="hashed:" + body.password.get_secret_value()[:2])
+    DB[row.id] = row
+    return row                     # ORM-like object; filtered through UserOut
+
+@app.get("/users/{user_id}", response_model=UserOut,
+         responses={404: {"model": ErrorOut, "description": "User not found"}})
+def get_user(user_id: int):
+    row = DB.get(user_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    return row                     # password_hash and is_admin never leave
+
+@app.patch("/users/{user_id}", response_model=UserOut)
+def update_user(user_id: int, body: UserUpdate):
+    row = DB.get(user_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    for field, value in body.model_dump(exclude_unset=True).items():
+        setattr(row, field, value)
+    return row
+
+# POST /users {"email":"ada@example.com","name":"Ada","password":"correct horse battery"}
+# → 201 {"email":"ada@example.com","name":"Ada","id":1,"created_at":"..."}` },
+  quiz: [
+    ['What happens to a returned field that is not declared in the response model?', ['It is sent anyway', 'It is filtered out', 'FastAPI raises 422'], 1, 'The response model is an allow-list.'],
+    ['Your endpoint returns an object missing a required out-model field. What does the client get?', ['422', '500, because it is a server bug', '200 with null'], 1, 'FastAPI raises ResponseValidationError, which becomes a 500.'],
+    ['What lets a Pydantic v2 model read a SQLAlchemy object?', ['orm_mode = True', 'ConfigDict(from_attributes=True)', 'extra="allow"'], 1, 'orm_mode was the v1 name.'],
+  ],
+},
+
+'status-codes-routers': {
+  min: 15,
+  learn: ['Pick the right status code for each outcome', 'Set default and dynamic status codes in FastAPI', 'Return 201 with a Location header and 204 with no body', 'Split an app into APIRouter modules', 'Use prefixes, tags and shared dependencies on routers', 'Structure a growing project without circular imports'],
+  met: ['Wrong status codes', 'Lines in main.py', 'Merge conflicts / week', 'Client retries on 200 errors'],
+  nodes: {
+    client: { k: 'user', x: 100, y: 100, n: 3, l: 'Clients', sub: 'branch on status' },
+    main: { x: 420, y: 100, l: 'app/main.py', i: 'code', sub: '40 endpoints, 1,900 lines', w: 240 },
+    items: { x: 220, y: 270, l: 'routers/items.py', i: 'route', sub: 'prefix /items', w: 200 },
+    orders: { x: 470, y: 270, l: 'routers/orders.py', i: 'route', sub: 'prefix /orders', w: 200 },
+    admin: { x: 720, y: 270, l: 'routers/admin.py', i: 'shield', sub: 'prefix /admin + auth dep', w: 220 },
+    codes: { k: 'chips', x: 800, y: 100, w: 260, l: 'STATUS CODES', c: ['200', '201', '204', '400', '404', '409', '422', '500'] },
+    docs: { k: 'doc', x: 470, y: 420, l: '/docs', i: 'eye', sub: 'grouped by tag', w: 180 },
+    note: { k: 'text', x: 820, y: 430, w: 300, l: 'HTTP', t: '—' },
+  },
+  steps: [
+    { tag: 'SETUP', n: 'Everything is 200', h: 'A status code that always says “fine”',
+      p: ['Ravi’s warehouse API answers every request with **200 OK**, including failures: `{"ok": false, "error": "item not found"}`. The mobile team must parse every body to find out whether the call worked. Their HTTP library’s retry logic, which retries on 5xx, never fires. Their monitoring dashboard shows 100% success while users see errors.', 'Meanwhile all 40 endpoints live in one 1,900-line `main.py`. Three developers edit it every day and spend Friday afternoons resolving merge conflicts.'],
+      c: ['key', 'The status code is the first thing every client, proxy, cache and monitor reads. It must tell the truth.'],
+      show: ['client', 'main', 'codes', 'note'], o: { codes: { c: ['200', '200', '200', '200'], bad: [1, 2, 3] }, main: { s: 'hot' }, client: { s: 'bad', sub: 'must parse every body' }, note: { t: 'HTTP/1.1 200 OK  {"ok": false, "error": "item not found"}' } }, f: [['main', 'client', 'bad', '200 for errors']], m: ['!most', '!1,900', '!6', '!0'] },
+    { tag: 'CONCEPT', n: 'The families', h: 'Five families, a dozen codes you really use',
+      p: ['**2xx success**: 200 OK (read or update returns data), 201 Created (new resource), 202 Accepted (queued for later), 204 No Content (success, nothing to return). **3xx redirect**: rare in JSON APIs. **4xx the client must change something**: 400 malformed, 401 not authenticated, 403 authenticated but not allowed, 404 not found, 409 conflict with current state, 422 invalid values, 429 too many requests. **5xx the server failed**: 500 bug, 502/504 upstream failed, 503 temporarily unavailable.', 'The key split is 4xx vs 5xx: 4xx says “retrying the same request will not help”, 5xx says “it may work later”. Clients, SDKs and load balancers build retry and alerting behaviour on exactly that.'],
+      c: ['key', '4xx = fix your request. 5xx = our fault, maybe retry. Never send a 200 for a failure.'],
+      o: { codes: { c: ['200', '201', '202', '204', '400', '401', '403', '404', '409', '422', '429', '500', '503'], bad: [], hl: [0, 1, 2, 3] }, note: { t: '2xx ok · 4xx client must change the request · 5xx server problem, may retry' } } },
+    { tag: 'SOLUTION', n: 'Default codes', h: 'Set the success code on the decorator',
+      p: ['FastAPI uses 200 unless told otherwise. Set the default with `status_code=`: `@router.post("/items", status_code=status.HTTP_201_CREATED)` and `@router.delete("/items/{item_id}", status_code=204)`. The `fastapi.status` constants (`HTTP_404_NOT_FOUND`) read better than magic numbers and autocomplete in the editor.', 'A 204 must have no body, so the handler returns `None` and the return annotation is `-> None`. For errors, raise `HTTPException(status_code=404, detail="Item not found")`, which stops the handler and sends `{"detail": "Item not found"}` with that status.'],
+      c: ['tip', 'Use `status.HTTP_201_CREATED` style constants: self-documenting and typo-proof.'],
+      o: { codes: { c: ['200', '201', '204', '404', '409', '422'], hl: [1, 2], bad: [3, 4] }, client: { s: 'good', sub: 'branch on status' }, note: { t: '@router.post(..., status_code=201) · @router.delete(..., status_code=204) -> None · raise HTTPException(404, "Item not found")' } }, f: [['main', 'client', 'good', '201 / 204 / 404']], d: ['+ Success codes declared per operation', '+ Errors raise HTTPException with the right code'], m: ['+few', '!1,900', '!6', '+works'] },
+    { tag: 'SOLUTION', n: 'Created + Location', h: '201 Created with a Location header',
+      p: ['When a POST creates something, return **201** and a `Location` header pointing at the new resource so clients do not have to build URLs themselves: add a `response: Response` parameter and set `response.headers["Location"] = f"/items/{item.id}"`, or use `request.url_for("get_item", item_id=item.id)` to build it from the route name.', 'If the same endpoint sometimes creates and sometimes returns an existing object (an upsert or an idempotent retry), set the code dynamically: `response.status_code = 200` for “already existed” and keep 201 for “created”.'],
+      c: ['tip', '`request.url_for(name, **params)` builds URLs from route names, so renaming a path never breaks Location headers.'],
+      o: { note: { t: 'HTTP/1.1 201 Created · Location: /items/42 · {"id": 42, "name": "Pallet jack"}' } } },
+    { tag: 'CASE', n: '409 vs 422 vs 400', h: 'Case: the codes people mix up',
+      p: ['**422** is what FastAPI sends when values fail validation: a negative price, a bad email. **409 Conflict** is for valid requests that clash with the current state: the SKU already exists, the order is already shipped, stock is insufficient. **400** is for malformed requests that are not about a field value, or business errors you cannot express better. **404** when the target does not exist, and also to hide resources the caller may not know about.', '**401** means “who are you?” (missing or invalid credentials, send a `WWW-Authenticate` header); **403** means “I know who you are, and no”. Getting these right lets clients show the right message: log in again, fix the form, or refresh and retry.'],
+      c: ['key', '422 = invalid values. 409 = valid but conflicts with state. 401 = not authenticated. 403 = not allowed.'],
+      o: { codes: { c: ['422 bad value', '409 SKU exists', '404 no such item', '401 no token', '403 not yours'], hl: [], bad: [] }, note: { t: 'price=-1 → 422 · duplicate SKU → 409 · ship a shipped order → 409 · wrong user → 403 (or 404 to hide)' } } },
+    { tag: 'PROBLEM', n: 'One huge file', h: 'The 1,900-line main.py',
+      p: ['Back to structure. Every endpoint in one module means every change touches the same file, imports pile up at the top, helper functions for orders sit next to admin reports, and nobody can see the shape of the API. Tests import `main` and pull in everything.', 'This is not a FastAPI limitation. FastAPI provides **APIRouter** precisely so an application can be split into modules that are assembled at startup into one app with one OpenAPI schema.'],
+      c: ['warn', 'A single giant module is a merge-conflict machine and hides the structure of the API.'],
+      o: { main: { s: 'bad', sub: '40 endpoints, constant conflicts' }, note: { t: '@app.get × 40 · 60 imports · helpers for every area in one file' } }, m: ['few', '!1,900', '!6', 'works'] },
+    { tag: 'SOLUTION', n: 'APIRouter', h: 'Split the app with APIRouter',
+      p: ['Create `app/routers/items.py` with `router = APIRouter(prefix="/items", tags=["items"])` and decorate endpoints with `@router.get("/{item_id}")`. In `main.py`, `app.include_router(items.router)` mounts it. The prefix is prepended to every path, the tag groups the endpoints in `/docs`, and the result is still one app with one schema.', 'A router can carry shared settings: `dependencies=[Depends(require_admin)]` applies an auth check to every endpoint in `admin.py`, and `responses={404: {...}}` documents common errors once. You can also pass `prefix=` and `dependencies=` at `include_router` time, which is handy for mounting the same router under `/v1` and `/v2`.'],
+      c: ['key', 'One router per area of the API: prefix + tags + shared dependencies, assembled in main.py.'],
+      add: ['items', 'orders', 'admin', 'docs'], o: { main: { s: 'good', sub: 'creates app, includes routers', l: 'app/main.py' }, items: { s: 'good' }, orders: { s: 'good' }, admin: { s: 'good' }, docs: { s: 'good' }, note: { t: 'app.include_router(items.router) · app.include_router(orders.router) · app.include_router(admin.router)' } }, f: [['main', 'items', 'good', 'include'], ['main', 'orders', 'good', 'include'], ['main', 'admin', 'good', 'include'], ['orders', 'docs', 'good', 'tags']], d: ['+ One module per area', '+ Shared prefix, tags and auth per router', '+ Still one OpenAPI schema'], m: ['few', '+60', '+0-1', 'works'] },
+    { tag: 'CASE', n: 'Layout', h: 'Case: a layout that avoids circular imports',
+      p: ['A dependable layout: `app/main.py` (create app, include routers, lifespan), `app/routers/*.py` (HTTP layer only), `app/schemas/*.py` (Pydantic In/Out models), `app/models.py` (ORM), `app/services/*.py` (business logic, no FastAPI imports), `app/deps.py` (shared dependencies such as `get_db`, `get_current_user`), `app/config.py` (Settings).', 'Imports flow one way: routers → services → models. Routers never import `main`, and nothing imports routers except `main`. Keeping services free of FastAPI makes them reusable from CLI scripts, workers and tests.'],
+      c: ['tip', 'Routers handle HTTP; services hold rules. A service that raises a domain error can be mapped to 404/409 by an exception handler.'],
+      o: { note: { t: 'main → routers → services → models · deps.py shared · services never import fastapi' } } },
+    { tag: 'RECAP', n: 'Recap', h: 'Recap: status codes and routers',
+      table: [['Situation', 'Code / tool'], ['Created', '201 + Location'], ['Deleted, no body', '204, return None'], ['Accepted for later', '202 + job URL'], ['Invalid values', '422 (automatic)'], ['Conflicts with state', '409'], ['Not authenticated / not allowed', '401 / 403'], ['Split the app', '`APIRouter(prefix, tags, dependencies)`'], ['Assemble', '`app.include_router(router)`']],
+      c: ['tip', 'Next module: dependency injection, the feature that ties routers, databases and auth together.'],
+      o: { codes: { c: ['200', '201', '204', '404', '409', '422', '500'], hl: [0, 1, 2], bad: [] }, note: { t: 'Honest status codes, one router per area.' } }, m: ['0', '60', '0-1', 'works'] },
+  ],
+  code: { title: 'PYTHON', src: `# app/routers/items.py
+from fastapi import APIRouter, HTTPException, Request, Response, status
+from pydantic import BaseModel, Field
+
+router = APIRouter(prefix="/items", tags=["items"])
+
+class ItemIn(BaseModel):
+    sku: str = Field(pattern=r"^[A-Z]{3}-\\d{4}$")
+    name: str = Field(min_length=1, max_length=100)
+
+class ItemOut(ItemIn):
+    id: int
+
+ITEMS: dict[int, ItemOut] = {}
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+def create_item(body: ItemIn, request: Request, response: Response) -> ItemOut:
+    if any(i.sku == body.sku for i in ITEMS.values()):
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="SKU already exists")
+    item = ItemOut(id=len(ITEMS) + 1, **body.model_dump())
+    ITEMS[item.id] = item
+    response.headers["Location"] = str(request.url_for("get_item", item_id=item.id))
+    return item
+
+@router.get("/{item_id}", name="get_item")
+def get_item(item_id: int) -> ItemOut:
+    if item_id not in ITEMS:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Item not found")
+    return ITEMS[item_id]
+
+@router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_item(item_id: int) -> None:
+    if ITEMS.pop(item_id, None) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Item not found")
+
+
+# app/routers/admin.py
+from fastapi import APIRouter, Depends, Header, HTTPException
+
+def require_admin(x_admin_token: str = Header()) -> None:
+    if x_admin_token != "change-me":            # real auth comes in the security module
+        raise HTTPException(status_code=403, detail="Admins only")
+
+admin_router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
+
+@admin_router.get("/stats")
+def stats() -> dict:
+    return {"items": len(ITEMS)}
+
+
+# app/main.py
+from fastapi import FastAPI
+
+app = FastAPI(title="Warehouse API")
+app.include_router(router)          # from app.routers.items import router
+app.include_router(admin_router)    # from app.routers.admin import admin_router
+
+# POST /items {"sku":"PLT-0001","name":"Pallet jack"} → 201, Location: http://.../items/1
+# POST same SKU again → 409 · DELETE /items/1 → 204 · GET /admin/stats without header → 422, wrong token → 403` },
+  quiz: [
+    ['A client tries to create an item whose SKU already exists. Best status?', ['422', '409 Conflict', '200 with an error body'], 1, 'The request is valid but conflicts with current state.'],
+    ['What must a 204 response not have?', ['Headers', 'A body', 'A status line'], 1, 'Return None from the handler.'],
+    ['What does `APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])` give you?', ['A separate app with its own docs', 'Every endpoint in the router gets the /admin prefix and the admin check', 'Nothing until you call router.run()'], 1, 'Router-level dependencies run for every operation in it.'],
+  ],
+},
 };

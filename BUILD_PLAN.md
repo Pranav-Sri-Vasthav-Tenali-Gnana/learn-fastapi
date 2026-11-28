@@ -17,7 +17,7 @@ Beware: lesson text is in single-quoted JS strings. Avoid raw apostrophes (use \
 - [x] js/playground.js: request simulator (path/query/header/body resolution, Pydantic v2 lax conversion, exact 422 detail format, 404/405) + status code chooser
 - [x] js/lab.js: Endpoint Lab (choices → latency/throughput, security, maintainability, review, generated router + tests)
 - [x] m01 Python for APIs (detailed)
-- [~] m02 FastAPI Basics: first-app, path-query-params, request-body done; TODO response-models, status-codes-routers
+- [x] m02 FastAPI Basics (detailed)
 - [ ] m03 Dependency Injection
 - [ ] m04 Databases
 - [ ] m05 Errors, Validation & Middleware
