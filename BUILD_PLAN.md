@@ -16,7 +16,7 @@ Beware: lesson text is in single-quoted JS strings. Avoid raw apostrophes (use \
 - [x] js/course.js syllabus (54 lessons, 12 modules)
 - [x] js/playground.js: request simulator (path/query/header/body resolution, Pydantic v2 lax conversion, exact 422 detail format, 404/405) + status code chooser
 - [x] js/lab.js: Endpoint Lab (choices → latency/throughput, security, maintainability, review, generated router + tests)
-- [ ] m01 Python for APIs
+- [x] m01 Python for APIs (detailed)
 - [ ] m02 FastAPI Basics
 - [ ] m03 Dependency Injection
 - [ ] m04 Databases
@@ -28,6 +28,7 @@ Beware: lesson text is in single-quoted JS strings. Avoid raw apostrophes (use \
 - [ ] m10 Performance
 - [ ] m11 Deployment & Operations
 - [ ] m12 Capstone Projects
-- [ ] GitHub Pages enabled, live URL checked
+- [x] GitHub Pages enabled (main, root)
+- [ ] Live URL checked
 
 Commit and push after each module (`git push` uses Git Credential Manager; the `gh` CLI login is expired).
